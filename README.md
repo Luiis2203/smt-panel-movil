@@ -1,56 +1,55 @@
-# Welcome to your Expo app 👋
+# SMT Panel Móvil
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicación móvil para reportar y atender **paros de máquina** en líneas de manufactura electrónica (SMT, IMT y MICOM).
+Proyecto Integrador, etapa 3, de la materia *Solución de programación móvil* (Universidad del Valle de México).
 
-## Get started
+> Los catálogos y datos de la app son de ejemplo. No contienen información confidencial de ninguna empresa.
 
-1. Install dependencies
+## Funcionalidad (CRUD sobre Cloud Firestore)
 
-   ```bash
-   npm install
-   ```
+| Operación | Quién | Qué hace |
+| --- | --- | --- |
+| **Agregar** | Líder de línea | Reporta un paro: línea, máquina, tipo de falla y comentario. |
+| **Recuperar** | Todos | Lista de paros en tiempo real (activos, cerrados, todos) y detalle con cronómetro. |
+| **Actualizar** | Líder / Técnico | El líder corrige su reporte; el técnico acepta la falla y la cierra con causa y diagnóstico. |
+| **Borrar** | Líder | Elimina un reporte erróneo propio que aún no se atiende. |
 
-2. Start the app
+Se calculan los tiempos de **respuesta** (reporte → aceptación), **reparación** (aceptación → cierre) y **tiempo perdido** (reporte → cierre).
 
-   ```bash
-   npx expo start
-   ```
+## Tecnología
 
-In the output, you'll find options to open the app in a
+- React Native + Expo SDK 58, TypeScript y Expo Router (navegación por archivos).
+- Firebase Authentication (correo y contraseña) y Cloud Firestore (base de datos en la nube).
+- Reglas de seguridad de Firestore por rol y estado: [`firestore.rules`](firestore.rules).
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Estructura
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/
+├─ app/                 # pantallas (Expo Router)
+│  ├─ _layout.tsx       # sesión y rutas protegidas
+│  ├─ login.tsx         # inicio de sesión
+│  ├─ index.tsx         # lista de paros (Recuperar)
+│  ├─ reportar.tsx      # reportar paro (Agregar)
+│  └─ paro/[id].tsx     # detalle (Actualizar y Borrar)
+├─ components/          # botón, selector de opciones, estado
+├─ constants/           # paleta y catálogos
+├─ context/             # contexto de autenticación
+└─ lib/                 # conexión a Firebase y operaciones CRUD
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Cómo ejecutarlo
 
-### Other setup steps
+1. Instala Node.js 22.13 o más reciente.
+2. `npm install`
+3. Copia `.env.example` como `.env` y llena los valores de tu app web de Firebase.
+4. En Firestore crea la colección `usuarios` con un documento por usuario (id = UID) con los campos `nombre` y `rol` (`lider` o `tecnico`).
+5. Publica las reglas de `firestore.rules` en la consola de Firebase.
+6. `npx expo start` y abre la app con Expo Go o un emulador de Android.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Seguridad
 
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- La configuración de Firebase vive en `.env`, que no se sube al repositorio.
+- Las reglas niegan todo por defecto y solo permiten, por rol, los campos y cambios de estado exactos de cada operación.
+- Las horas las asigna el servidor (`serverTimestamp`), no el celular.
+- Los mensajes de error no revelan si un correo existe.

@@ -1,0 +1,94 @@
+rules_version = '2';
+
+// Reglas de seguridad de SMT Panel Móvil.
+// Principio: todo está cerrado salvo lo que se permite explícitamente aquí.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function esLider() {
+      return autenticado() && perfil().rol == 'lider';
+    }
+
+    function esTecnico() {
+      return autenticado() && perfil().rol == 'tecnico';
+    }
+
+    function textoValido(valor, maximo) {
+      return valor is string && valor.size() > 0 && valor.size() <= maximo;
+    }
+
+    function textoOpcional(valor, maximo) {
+      return valor is string && valor.size() <= maximo;
+    }
+
+    function cambiaSolo(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    // Perfiles: cada usuario solo puede leer el suyo. Se crean y modifican únicamente desde la consola.
+    match /usuarios/{uid} {
+      allow read: if autenticado() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /paros/{paroId} {
+      // Recuperar: solo usuarios con rol válido.
+      allow read: if esLider() || esTecnico();
+
+      // Agregar: solo líderes, con los campos exactos y a nombre propio. La hora debe ser la del servidor.
+      allow create: if esLider()
+        && request.resource.data.keys().hasOnly(['linea', 'maquina', 'tipoFalla', 'comentario', 'estado', 'reportadoPor', 'reportadoPorNombre', 'reportadoEn'])
+        && request.resource.data.keys().hasAll(['linea', 'maquina', 'tipoFalla', 'comentario', 'estado', 'reportadoPor', 'reportadoPorNombre', 'reportadoEn'])
+        && textoValido(request.resource.data.linea, 20)
+        && textoValido(request.resource.data.maquina, 40)
+        && textoValido(request.resource.data.tipoFalla, 40)
+        && textoOpcional(request.resource.data.comentario, 300)
+        && request.resource.data.estado == 'reportado'
+        && request.resource.data.reportadoPor == request.auth.uid
+        && request.resource.data.reportadoPorNombre == perfil().nombre
+        && request.resource.data.reportadoEn == request.time;
+
+      // Actualizar: tres casos permitidos, cada uno con los campos y el cambio de estado exactos.
+      allow update: if
+        // 1) El líder corrige su propio reporte mientras nadie lo ha aceptado.
+        (esLider()
+          && resource.data.reportadoPor == request.auth.uid
+          && resource.data.estado == 'reportado'
+          && cambiaSolo(['tipoFalla', 'comentario'])
+          && textoValido(request.resource.data.tipoFalla, 40)
+          && textoOpcional(request.resource.data.comentario, 300))
+        ||
+        // 2) Un técnico acepta una falla sin atender, a su propio nombre.
+        (esTecnico()
+          && resource.data.estado == 'reportado'
+          && request.resource.data.estado == 'aceptado'
+          && cambiaSolo(['estado', 'tecnicoUid', 'tecnicoNombre', 'aceptadoEn'])
+          && request.resource.data.tecnicoUid == request.auth.uid
+          && request.resource.data.tecnicoNombre == perfil().nombre
+          && request.resource.data.aceptadoEn == request.time)
+        ||
+        // 3) El técnico que aceptó la falla la cierra con causa y diagnóstico.
+        (esTecnico()
+          && resource.data.estado == 'aceptado'
+          && resource.data.tecnicoUid == request.auth.uid
+          && request.resource.data.estado == 'cerrado'
+          && cambiaSolo(['estado', 'causa', 'diagnostico', 'cerradoEn'])
+          && textoValido(request.resource.data.causa, 40)
+          && textoValido(request.resource.data.diagnostico, 500)
+          && request.resource.data.cerradoEn == request.time);
+
+      // Borrar: solo el líder que lo reportó y solo si nadie lo ha aceptado.
+      allow delete: if esLider()
+        && resource.data.reportadoPor == request.auth.uid
+        && resource.data.estado == 'reportado';
+    }
+  }
+}
