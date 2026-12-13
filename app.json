@@ -2,6 +2,7 @@
   "expo": {
     "name": "SMT Panel Móvil",
     "slug": "smt-panel-movil",
+    "owner": "luiis2203",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -38,6 +39,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "2b4a6eec-0e52-49a7-8bdc-7f7229d4958f"
+      }
     }
   }
 }
