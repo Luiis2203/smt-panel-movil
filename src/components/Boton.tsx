@@ -31,6 +31,9 @@ export function Boton({
       disabled={inactivo}
       style={({ pressed }) => [
         styles.base,
+        // Falso positivo revisado: `variante` es un tipo cerrado (Variante) que fija el código,
+        // no un dato del usuario ni de la base de datos.
+        // eslint-disable-next-line security/detect-object-injection
         { backgroundColor: fondos[variante], opacity: inactivo ? 0.55 : pressed ? 0.85 : 1 },
         variante === 'secundario' && styles.contorno,
         estilo,
