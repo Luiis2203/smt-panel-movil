@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Reglas de seguridad de SMT Panel Móvil.
-// Principio: todo está cerrado salvo lo que se permite explícitamente aquí.
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -9,16 +9,22 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Verifica que la cuenta tenga perfil en /usuarios antes de leerlo.
+    function tienePerfil() {
+      return autenticado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
     function perfil() {
       return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
     }
 
     function esLider() {
-      return autenticado() && perfil().rol == 'lider';
+      return tienePerfil() && perfil().rol == 'lider';
     }
 
     function esTecnico() {
-      return autenticado() && perfil().rol == 'tecnico';
+      return tienePerfil() && perfil().rol == 'tecnico';
     }
 
     function textoValido(valor, maximo) {
